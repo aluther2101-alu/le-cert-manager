@@ -9,7 +9,12 @@ RUN npm run build
 
 # Production stage
 FROM nginx:stable-alpine
+# Install python3 for htpasswd generation
+RUN apk add --no-cache python3
 COPY --from=build /app/dist /usr/share/nginx/html
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY nginx.conf.template /etc/nginx/templates/default.conf.template
+COPY entrypoint-frontend.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
 EXPOSE 80
-CMD ["nginx", "-g", "daemon off;"]
+ENTRYPOINT ["/entrypoint.sh"]
+
