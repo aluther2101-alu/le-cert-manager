@@ -22,7 +22,7 @@ class CertService:
 
     def get_certificate_paths(self, cert_id: str):
         """
-        Returns the absolute paths to the certificate and private key.
+        Returns the absolute paths to the certificate, private key, and combined PEM.
         """
         cert = self.get_certificate(cert_id)
         if not cert:
@@ -32,8 +32,33 @@ class CertService:
         base_path = f"/etc/letsencrypt/live/{cert.domain}"
         return {
             "fullchain": f"{base_path}/fullchain.pem",
-            "privkey": f"{base_path}/privkey.pem"
+            "privkey": f"{base_path}/privkey.pem",
+            "combined": f"{base_path}/combined.pem"
         }
+
+    def create_combined_pem(self, domain: str) -> bool:
+        """
+        Combines the private key and fullchain into a single PEM file.
+        Useful for tools like stunnel.
+        """
+        base_path = f"/etc/letsencrypt/live/{domain}"
+        privkey_path = f"{base_path}/privkey.pem"
+        fullchain_path = f"{base_path}/fullchain.pem"
+        combined_path = f"{base_path}/combined.pem"
+        
+        try:
+            with open(privkey_path, 'r') as priv, open(fullchain_path, 'r') as cert:
+                # Combine private key and certificate chain
+                content = priv.read() + "\n" + cert.read()
+            
+            with open(combined_path, 'w') as f:
+                f.write(content)
+            
+            logger.info(f"Created combined PEM for {domain} at {combined_path}")
+            return True
+        except Exception as e:
+            logger.error(f"Failed to create combined PEM for {domain}: {e}")
+            return False
 
     def create_certificate_request(self, domain: str, email: str, challenge_type):
         """
@@ -66,6 +91,7 @@ class CertService:
             if success:
                 cert.status = CertStatus.VALID
                 cert.expiry_date = datetime.utcnow() + timedelta(days=90)
+                self.create_combined_pem(domain)
             else:
                 cert.status = CertStatus.FAILED
         except Exception as e:
@@ -92,6 +118,7 @@ class CertService:
                 cert.status = CertStatus.VALID
                 cert.last_renewal = datetime.utcnow()
                 cert.expiry_date = datetime.utcnow() + timedelta(days=90)
+                self.create_combined_pem(cert.domain)
             else:
                 cert.status = CertStatus.FAILED
         except Exception as e:
@@ -100,6 +127,35 @@ class CertService:
         
         self.db.commit()
         return cert
+
+    def revoke_certificate(self, cert_id: str) -> bool:
+        """
+        Revokes a certificate via Certbot.
+        """
+        cert = self.get_certificate(cert_id)
+        if not cert:
+            return False
+        
+        # Path to the certificate file
+        cert_path = f"/etc/letsencrypt/live/{cert.domain}/cert.pem"
+        
+        logger.info(f"Revoking certificate for {cert.domain}")
+        cmd = ["certbot", "revoke", "--cert-path", cert_path]
+        
+        try:
+            # Execute revocation
+            result = subprocess.run(cmd, capture_output=True, text=True, check=True)
+            logger.info(f"Certbot revoke success: {result.stdout}")
+            
+            cert.status = CertStatus.REVOKED
+            self.db.commit()
+            return True
+        except subprocess.CalledProcessError as e:
+            logger.error(f"Certbot revoke failed: {e.stderr}")
+            return False
+        except Exception as e:
+            logger.error(f"Unexpected error revoking certificate {cert_id}: {e}")
+            return False
 
     def _run_certbot_command(self, domain: str, email: str, challenge_type) -> bool:
         """

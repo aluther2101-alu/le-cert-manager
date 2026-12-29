@@ -30,12 +30,26 @@ export const CertificateDashboard: React.FC = () => {
     }
   };
 
+  const handleRevoke = async (id: string) => {
+    if (!window.confirm('Are you sure you want to revoke this certificate? This action cannot be undone.')) {
+      return;
+    }
+    try {
+      await api.revokeCertificate(id);
+      alert('Certificate revoked successfully!');
+      loadCerts();
+    } catch (err) {
+      alert('Error: ' + (err as Error).message);
+    }
+  };
+
   const getStatusBadge = (status: string) => {
     const styles: Record<string, string> = {
       valid: 'bg-green-100 text-green-800',
       pending: 'bg-yellow-100 text-yellow-800',
       expired: 'bg-red-100 text-red-800',
       failed: 'bg-gray-100 text-gray-800',
+      revoked: 'bg-purple-100 text-purple-800',
     };
     return <span className={`px-2 py-1 rounded-full text-xs font-medium ${styles[status] || styles.failed}`}>{status}</span>;
   };
@@ -89,7 +103,20 @@ export const CertificateDashboard: React.FC = () => {
                         >
                           Renew Now
                         </button>
+                        <button 
+                          onClick={() => handleRevoke(cert.id)}
+                          className="text-red-600 hover:text-red-800 text-sm font-medium underline underline-offset-4"
+                        >
+                          Revoke
+                        </button>
                         <div className="flex gap-2">
+                          <a 
+                            href={`/api/certificates/${cert.id}/download/combined`} 
+                            download 
+                            className="text-blue-600 hover:text-blue-800 text-xs bg-blue-50 px-2 py-1 rounded border border-blue-300 font-semibold"
+                          >
+                            Combined
+                          </a>
                           <a 
                             href={`/api/certificates/${cert.id}/download/fullchain`} 
                             download 

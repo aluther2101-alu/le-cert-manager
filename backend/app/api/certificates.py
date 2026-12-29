@@ -55,14 +55,34 @@ async def renew_certificate(cert_id: str, db: Session = Depends(get_db)):
         data=cert
     )
 
+@router.post("/{cert_id}/revoke", response_model=CertResponse)
+async def revoke_certificate(cert_id: str, db: Session = Depends(get_db)):
+    """
+    Revoke a certificate.
+    """
+    service = CertService(db)
+    success = service.revoke_certificate(cert_id)
+    
+    if not success:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, 
+            detail="Failed to revoke certificate"
+        )
+    
+    return CertResponse(
+        success=True, 
+        message="Certificate revoked successfully", 
+        data=None
+    )
+
 @router.get("/{cert_id}/download/{file_type}")
 async def download_certificate(cert_id: str, file_type: str, db: Session = Depends(get_db)):
     """
     Download the certificate or private key.
-    file_type: 'fullchain' or 'privkey'
+    file_type: 'fullchain', 'privkey', or 'combined'
     """
-    if file_type not in ["fullchain", "privkey"]:
-        raise HTTPException(status_code=400, detail="Invalid file type. Use 'fullchain' or 'privkey'.")
+    if file_type not in ["fullchain", "privkey", "combined"]:
+        raise HTTPException(status_code=400, detail="Invalid file type. Use 'fullchain', 'privkey', or 'combined'.")
     
     service = CertService(db)
     paths = service.get_certificate_paths(cert_id)

@@ -11,6 +11,7 @@ class CertStatus(enum.Enum):
     VALID = "valid"
     EXPIRED = "expired"
     FAILED = "failed"
+    REVOKED = "revoked"
 
 class ChallengeType(enum.Enum):
     HTTP_01 = "http-01"

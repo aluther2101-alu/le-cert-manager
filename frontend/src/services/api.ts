@@ -4,7 +4,7 @@ export interface Certificate {
   id: string;
   domain: string;
   expiry_date: string | null;
-  status: 'pending' | 'valid' | 'expired' | 'failed';
+  status: 'pending' | 'valid' | 'expired' | 'failed' | 'revoked';
   last_renewal: string;
   challenge_type: 'http-01' | 'dns-01';
 }
@@ -37,6 +37,14 @@ export const api = {
       method: 'POST',
     });
     if (!res.ok) throw new Error('Failed to renew certificate');
+    return res.json();
+  },
+
+  async revokeCertificate(id: string) {
+    const res = await fetch(`${API_BASE_URL}/certificates/${id}/revoke`, {
+      method: 'POST',
+    });
+    if (!res.ok) throw new Error('Failed to revoke certificate');
     return res.json();
   },
 };
